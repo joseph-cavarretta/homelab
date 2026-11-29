@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/postgresql.cnpg.io/cluster_v1.json
+# CNPG Cluster: the one shared Postgres instance. The operator creates its pods, PVC, Services, and Secrets.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+  instances: 1
+  bootstrap:
+    initdb:
+      database: mlflow
+      owner: mlflow
+  storage:
+    storageClass: local-path
+    size: 20Gi
+  affinity:
+    nodeSelector:
+      kubernetes.io/hostname: arch-mini
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+  postgresql:
+    parameters:
+      # balance with memory limit
+      shared_buffers: 512MB
