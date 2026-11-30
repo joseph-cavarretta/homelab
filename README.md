@@ -45,6 +45,7 @@ Pis ──eth──▶ switch ◀──eth── arch-mini ──Wi-Fi──▶ 
 | Certificates | cert-manager | `apps/cert-manager.yaml` |
 | Cluster UI | Rancher | `apps/rancher.yaml` |
 | Object storage | Garage (S3-compatible) | `apps/garage.yaml` |
+| Database | PostgreSQL 18 via CloudNativePG (one `Cluster`, `pg`) | `apps/cloudnative-pg.yaml`, `apps/postgres.yaml`, `infra/postgres/` |
 | ML tracking | MLflow (backed by Garage S3) | `apps/mlflow.yaml` |
 | LLM serving | llama.cpp (Qwen3-8B Q4, CPU) | `apps/llama-cpp.yaml`, `infra/llama-cpp/` |
 | Chat UI | Open WebUI (`chat.internal`) | `apps/open-webui.yaml` |
@@ -95,6 +96,12 @@ make root-app
 The root Application watches `apps/` in this repo; every manifest there
 becomes a managed app. From here on, cluster changes are pull requests.
 
+Argo CD doesn't manage the root Application itself, so nothing restores its
+settings if they drift. If `root` shows OutOfSync after a merge and never syncs,
+check that auto-sync is still on
+(`kubectl get application root -n argocd -o jsonpath='{.spec.syncPolicy}'`) and
+run `make root-app` again to restore it from `bootstrap/root-app.yaml`.
+
 ## Repo Structure
 
 ```
@@ -119,12 +126,14 @@ becomes a managed app. From here on, cluster changes are pull requests.
 ├── apps/                     # Argo CD Applications (one file per app)
 │   ├── blocky.yaml
 │   ├── cert-manager.yaml
+│   ├── cloudnative-pg.yaml
 │   ├── garage.yaml
 │   ├── llama-cpp.yaml
 │   ├── metallb.yaml
 │   ├── metallb-config.yaml
 │   ├── mlflow.yaml
 │   ├── open-webui.yaml
+│   ├── postgres.yaml
 │   ├── rancher.yaml
 │   └── traefik-middleware.yaml
 └── infra/                    # raw manifests / values referenced by apps
@@ -132,6 +141,7 @@ becomes a managed app. From here on, cluster changes are pull requests.
     ├── llama-cpp/
     ├── metallb/
     │   └── ipaddresspool.yaml
+    ├── postgres/             # kustomize: CNPG Cluster
     └── traefik/
         ├── ip-allowlist.yaml
         └── traefik-config.yaml
@@ -166,6 +176,28 @@ kubectl -n llm create secret generic open-webui-secret \
 The first account created becomes admin. Its PVC (users, chats, settings) is
 excluded from Argo CD pruning.
 
+## Postgres (CloudNativePG)
+
+The CloudNativePG operator (`cnpg-system`) runs one Postgres 18 `Cluster`, `pg`,
+in the `postgres` namespace. It has a single instance pinned to arch-mini, with
+its data on a 20 Gi `local-path` volume. The operator creates the pod, PVC,
+Services, and Secrets from `infra/postgres/cluster.yaml`.
+
+- Apps connect to `pg-rw.postgres.svc:5432`, never a pod or node IP.
+- `initdb` created the `mlflow` database, owned by the `mlflow` role. Its
+  credentials, including a ready-made `uri`, are in the `pg-app` Secret.
+- Each new app gets its own database and role in this same `Cluster`.
+- From a laptop: `kubectl -n postgres port-forward svc/pg-rw 5432`.
+- Rancher installs several other kinds named `Cluster`, so
+  `kubectl get cluster -n postgres` finds nothing. Use the full name:
+  `kubectl get clusters.postgresql.cnpg.io -n postgres`.
+- The operator chart's CRDs are too large for client-side apply, so
+  `apps/cloudnative-pg.yaml` sets `ServerSideApply=true`.
+
+There are no backups yet. Deleting the `Cluster`, or removing
+`infra/postgres/cluster.yaml` from git (Argo CD prunes it), deletes the PVC and
+the data with it.
+
 ## Adding an App
 
 Drop a new Argo CD `Application` manifest in `apps/` (helm chart or a path
@@ -177,3 +209,5 @@ in this repo) and merge — the root app picks it up automatically.
 - [ ] Storage: NFS provisioner or Longhorn (prefer SSD-backed nodes over SD cards)
 - [ ] sealed-secrets or SOPS for secrets in git
 - [ ] Renovate to keep chart versions in `apps/` current
+- [ ] Postgres backups to Garage (Barman Cloud plugin), off-node copy, and a tested restore
+- [ ] Move MLflow's backend from SQLite to Postgres so it can run on any Pi
