@@ -51,7 +51,7 @@
   when: "'control_plane' in group_names"
   notify: reapply ethernet connection
 
-# k3s on Raspberry Pi requires memory cgroups, which Ubuntu on Pi
+# k3s on Raspberry Pi requires memory cgroups, which Raspberry Pi OS
 # does not enable by default
 - name: Enable memory cgroups on Raspberry Pi nodes
   ansible.builtin.replace:

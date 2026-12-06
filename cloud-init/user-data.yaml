@@ -1,12 +1,12 @@
 #cloud-config
-# First-boot config for Raspberry Pi worker nodes (Ubuntu Server 24.04).
+# First-boot config for Raspberry Pi worker nodes (Raspberry Pi OS, Debian 13).
 #
-# Usage: in Raspberry Pi Imager choose "Ubuntu Server 24.04 LTS (64-bit)",
+# Usage: in Raspberry Pi Imager choose "Raspberry Pi OS Lite (64-bit)",
 # then either paste these settings into the Imager's customization screen,
-# or copy this file as `user-data` onto the boot (system-boot) partition
-# after flashing. Change the hostname per node: pi-01, pi-02, pi-03.
+# or copy this file as `user-data` onto the boot (bootfs) partition
+# after flashing. Change the hostname per node: pi-node-1, pi-node-2, ...
 
-hostname: pi-01
+hostname: pi-node-1
 
 users:
   - name: joseph
