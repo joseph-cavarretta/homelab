@@ -3,6 +3,12 @@
   ansible.builtin.command: sysctl --system
   changed_when: true
 
+# NetworkManager applies the new default on the next connect; this applies it
+# now without dropping the link.
+- name: turn off uplink power saving
+  ansible.builtin.command: iw dev {{ gateway_uplink }} set power_save off
+  changed_when: true
+
 - name: reload homelab-nat
   ansible.builtin.systemd_service:
     name: homelab-nat
