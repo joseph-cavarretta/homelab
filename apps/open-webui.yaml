@@ -37,7 +37,7 @@ spec:
           annotations:
             argocd.argoproj.io/sync-options: Prune=false
         nodeSelector:
-          kubernetes.io/hostname: arch-mini
+          kubernetes.io/hostname: dell-node
         ingress:
           enabled: true
           class: traefik
