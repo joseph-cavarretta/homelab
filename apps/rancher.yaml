@@ -15,6 +15,10 @@ spec:
     helm:
       valuesObject:
         hostname: rancher.internal
+        # Explicit, so Argo CD reverts a hand-patched NodePort (set once in 2025):
+        # Rancher is only meant to be reached through Traefik and its lan-only allowlist.
+        service:
+          type: ClusterIP
         replicas: 1
         # keep Rancher off the control-plane node; any Pi will do
         extraNodeSelectorTerms:
