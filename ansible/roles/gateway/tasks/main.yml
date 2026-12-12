@@ -36,6 +36,17 @@
       WantedBy=multi-user.target
   notify: reload homelab-nat
 
+# Every node's internet traffic crosses this Wi-Fi link, and power saving adds
+# latency and jitter to it. 2 = disable, for every Wi-Fi connection on this host.
+- name: Turn off Wi-Fi power saving
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/90-wifi-powersave-off.conf
+    content: |
+      [connection]
+      wifi.powersave = 2
+    mode: "0644"
+  notify: turn off uplink power saving
+
 - name: Enable and start homelab-nat
   ansible.builtin.systemd_service:
     name: homelab-nat
