@@ -1,7 +1,7 @@
 # Homelab
 
-Kubernetes homelab: a k3s cluster on a Minisforum mini PC (control plane) and
-4x Raspberry Pi worker nodes, provisioned with Ansible and managed with
+Kubernetes homelab: a k3s cluster on a Minisforum mini PC (control plane), 4x Raspberry Pi
+worker nodes, and a Dell laptop worker, provisioned with Ansible and managed with
 GitOps via Argo CD. Blocky, running in the cluster, is the DNS and ad-blocking
 server for the homelab LAN.
 
@@ -12,6 +12,7 @@ server for the homelab LAN.
 | `arch-mini` | k3s control plane | Arch Linux | x86_64 |
 | `pi-node-1` … `pi-node-3` | k3s workers | Debian 13 (Raspberry Pi 5, 8 GB) | arm64 |
 | `pi-node-4` | k3s worker | Debian 13 (Raspberry Pi 4, 2 GB) | arm64 |
+| `dell-node` | k3s worker | Debian 13 (Dell Inspiron 15 5579, 32 GB, USB Ethernet) | x86_64 |
 
 ## Network
 
