@@ -23,11 +23,17 @@ spec:
         kubernetes.io/hostname: dell-node
       containers:
       - name: llama-server
-        image: ghcr.io/ggml-org/llama.cpp:server-b12316
+        image: ghcr.io/ggml-org/llama.cpp:server-b13209
         imagePullPolicy: IfNotPresent
         args:
           - -hf
-          - Qwen/Qwen3-8B-GGUF:Q4_K_M
+          - unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS
+          - --no-mmproj
+          # keep the ~11 GB engram (n-gram embedding) file on disk and read it on demand
+          - --load-mode
+          - mmap
+          - --lazy-mode
+          - "on"
           - --port
           - "8080"
           - -c
@@ -39,6 +45,17 @@ spec:
           - "1"
           - --reasoning
           - "off"
+          # Qwen's recommended non-thinking sampling
+          - --temp
+          - "0.7"
+          - --top-p
+          - "0.8"
+          - --top-k
+          - "20"
+          - --min-p
+          - "0.0"
+          - --presence-penalty
+          - "1.5"
           - --metrics
         ports:
           - name: http
@@ -46,16 +63,17 @@ spec:
         resources:
           requests:
             cpu: "4"
-            memory: 10Gi
+            memory: 26Gi
           limits:
             cpu: "4"
-            memory: 10Gi
+            memory: 26Gi
         startupProbe:
           httpGet:
             path: /health
             port: http
           periodSeconds: 10
-          failureThreshold: 60
+          # first start downloads ~32 GB of model files; allow up to an hour
+          failureThreshold: 360
         env:
           - name: LLAMA_CACHE
             value: /models
