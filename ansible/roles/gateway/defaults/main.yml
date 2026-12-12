@@ -1,3 +1,7 @@
 ---
 gateway_lan_cidr: 192.168.8.0/24
 gateway_uplink: wlp3s0
+# Interfaces that face networks outside the homelab: only replies and ping get in.
+gateway_blocked_ifaces:
+  - "{{ gateway_uplink }}"
+  - proton0

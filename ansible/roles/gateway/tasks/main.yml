@@ -53,3 +53,40 @@
     enabled: true
     state: started
     daemon_reload: true
+
+# The home Wi-Fi and the VPN are shared with devices outside the homelab; without
+# this, they can reach the k3s API, kubelet, SSH and every NodePort.
+- name: Install the uplink firewall rules
+  ansible.builtin.template:
+    src: uplink-fw.nft.j2
+    dest: /etc/homelab-fw.nft
+    mode: "0644"
+  notify: reload homelab-fw
+
+- name: Install homelab-fw unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/homelab-fw.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Block new connections from outside the homelab
+      Before=network-pre.target
+      Wants=network-pre.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/bin/nft -f /etc/homelab-fw.nft
+      ExecReload=/usr/bin/nft -f /etc/homelab-fw.nft
+      ExecStop=/usr/bin/nft delete table inet homelab_fw
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: reload homelab-fw
+
+- name: Enable and start homelab-fw
+  ansible.builtin.systemd_service:
+    name: homelab-fw
+    enabled: true
+    state: started
+    daemon_reload: true
