@@ -22,7 +22,7 @@ spec:
           data:
             size: 50Gi
         nodeSelector:
-          kubernetes.io/hostname: arch-mini
+          kubernetes.io/hostname: dell-node
   destination:
     server: https://kubernetes.default.svc
     namespace: garage
