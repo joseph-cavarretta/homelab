@@ -63,3 +63,23 @@
 
 - name: Flush handlers so nodes reboot before k3s install
   ansible.builtin.meta: flush_handlers
+
+# arch-mini once served NFS for a test volume and exported it read-write, with
+# no_root_squash, to the whole home Wi-Fi. Nothing uses it, so keep it off.
+- name: Remove the NFS export on the control plane
+  ansible.builtin.lineinfile:
+    path: /etc/exports
+    regexp: '^/srv/nfs/k8s\s'
+    state: absent
+  when: "'control_plane' in group_names"
+
+- name: Stop and disable the NFS server on the control plane
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - nfs-server.service
+    - rpcbind.socket
+    - rpcbind.service
+  when: "'control_plane' in group_names"
