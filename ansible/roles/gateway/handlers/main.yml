@@ -14,3 +14,9 @@
     name: homelab-nat
     state: reloaded
     daemon_reload: true
+
+- name: reload homelab-fw
+  ansible.builtin.systemd_service:
+    name: homelab-fw
+    state: reloaded
+    daemon_reload: true

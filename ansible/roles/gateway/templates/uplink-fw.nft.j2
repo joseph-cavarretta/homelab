@@ -1,0 +1,21 @@
+#!/usr/bin/nft -f
+# Own table only: never `flush ruleset` here, k3s keeps its rules in the same kernel.
+# Declare-then-delete makes reloading this file idempotent.
+table inet homelab_fw
+delete table inet homelab_fw
+
+table inet homelab_fw {
+  # Priority -150: after conntrack (-200), so `ct state` works, and before
+  # kube-proxy's DNAT (-100), so NodePorts are covered too. After DNAT a NodePort
+  # packet is forwarded to a pod IP and never reaches the input hook.
+  chain uplink_in {
+    type filter hook prerouting priority -150; policy accept;
+    iifname != { {{ gateway_blocked_ifaces | map('to_json') | join(', ') }} } accept
+    ct state established,related accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    # DHCPv6 replies come from the router's link-local address and don't match
+    # the multicast request in conntrack.
+    ip6 saddr fe80::/10 udp dport 546 accept
+    drop
+  }
+}
