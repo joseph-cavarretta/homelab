@@ -39,8 +39,12 @@ spec:
           - -c
           - "16384"
           - -t
-          # one thread per physical core on the i7-8550U
+          # one thread per physical core on the i7-8550U: generation is
+          # memory-bound and gets slower with hyperthreads
           - "4"
+          # prompt processing is compute-bound, so it uses all 8 hardware threads
+          - -tb
+          - "8"
           - -np
           - "1"
           - --reasoning
@@ -64,8 +68,8 @@ spec:
           requests:
             cpu: "4"
             memory: 26Gi
+          # no CPU limit: prompt processing may use idle CPUs beyond the 4 requested
           limits:
-            cpu: "4"
             memory: 26Gi
         startupProbe:
           httpGet:
