@@ -24,6 +24,10 @@ spec:
         extraNodeSelectorTerms:
           - key: node-role.kubernetes.io/control-plane
             operator: DoesNotExist
+        # Startup takes over 2 minutes on a Pi 5; the chart's 12 x 10s probe
+        # kills it mid-start, every time. Allow up to 10 minutes.
+        startupProbe:
+          failureThreshold: 60
         ingress:
           extraAnnotations:
             traefik.ingress.kubernetes.io/router.middlewares: cattle-system-lan-only@kubernetescrd
