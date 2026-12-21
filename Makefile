@@ -16,15 +16,15 @@ facts:
 
 # provision the whole cluster: base config + k3s server + agents
 site:
-	ansible-playbook -i $(INVENTORY) ansible/site.yml
+	ansible-playbook -i $(INVENTORY) ansible/site.yml --ask-become-pass
 
 # networking only: arch-mini as LAN gateway, LAN routes, k3s node address
 network:
-	ansible-playbook -i $(INVENTORY) ansible/network.yml
+	ansible-playbook -i $(INVENTORY) ansible/network.yml --ask-become-pass
 
 # run an arbitrary playbook: make playbook PLAYBOOK=foo.yml
 playbook:
-	ansible-playbook -i $(INVENTORY) $(PLAYBOOK)
+	ansible-playbook -i $(INVENTORY) $(PLAYBOOK) --ask-become-pass
 
 # copy kubeconfig from the control plane to ~/.kube/config-homelab
 kubeconfig:

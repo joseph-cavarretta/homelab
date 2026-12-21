@@ -83,3 +83,17 @@
     - rpcbind.socket
     - rpcbind.service
   when: "'control_plane' in group_names"
+
+# arch-mini is reachable over SSH from the phone (Tailscale), so a hijacked session
+# must not get root without the password. sudoers uses the last matching rule, and
+# /etc/sudoers reads this directory at its end, so this overrides the stock
+# `%wheel ... NOPASSWD: ALL` line. Ansible runs on arch-mini then need -K.
+- name: Require a password for sudo on the control plane
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/90-wheel-password
+    content: "%wheel ALL=(ALL:ALL) ALL\n"
+    mode: "0440"
+    owner: root
+    group: root
+    validate: visudo -cf %s
+  when: "'control_plane' in group_names"
