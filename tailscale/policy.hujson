@@ -1,0 +1,41 @@
+// Tailnet policy. Applied by pasting into the admin console's Access controls page;
+// this copy is the reviewed source of truth.
+//
+// Deny by default: the only allowed traffic is your own devices reaching SSH on your
+// own devices. Tailscale's default policy allows every device to reach every port.
+{
+	"hosts": {
+		"arch-mini": "100.66.16.73",
+	},
+
+	"grants": [
+		// Your devices (the phone) may open SSH on your devices (arch-mini), nothing else.
+		// Add "tcp:443" here when the vault assistant's chat UI goes behind Tailscale Serve.
+		{
+			"src": ["autogroup:member"],
+			"dst": ["autogroup:self"],
+			"ip":  ["tcp:22"],
+		},
+	],
+
+	"ssh": [
+		// Tailscale SSH: log in as any non-root user, and re-confirm the Tailscale login
+		// every 12 hours, so a lost unlocked phone isn't a standing shell.
+		{
+			"action":      "check",
+			"checkPeriod": "12h",
+			"src":         ["autogroup:member"],
+			"dst":         ["autogroup:self"],
+			"users":       ["autogroup:nonroot"],
+		},
+	],
+
+	// The policy editor runs these on save and refuses a policy that fails them.
+	"tests": [
+		{
+			"src":    "joseph-cavarretta@github",
+			"accept": ["arch-mini:22"],
+			"deny":   ["arch-mini:6443", "arch-mini:10250", "arch-mini:443"],
+		},
+	],
+}
