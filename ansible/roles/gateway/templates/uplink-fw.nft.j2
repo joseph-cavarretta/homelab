@@ -8,14 +8,19 @@ table inet homelab_fw {
   # Priority -150: after conntrack (-200), so `ct state` works, and before
   # kube-proxy's DNAT (-100), so NodePorts are covered too. After DNAT a NodePort
   # packet is forwarded to a pod IP and never reaches the input hook.
+  # Allowlist: trusted interfaces pass; everywhere else only replies get in.
   chain uplink_in {
     type filter hook prerouting priority -150; policy accept;
-    iifname != { {{ gateway_blocked_ifaces | map('to_json') | join(', ') }} } accept
+    iifname { {{ gateway_trusted_ifaces | map('to_json') | join(', ') }} } accept
+{% for pattern in gateway_trusted_iface_patterns %}
+    iifname {{ pattern | to_json }} accept
+{% endfor %}
     ct state established,related accept
     meta l4proto { icmp, ipv6-icmp } accept
     # DHCPv6 replies come from the router's link-local address and don't match
     # the multicast request in conntrack.
     ip6 saddr fe80::/10 udp dport 546 accept
+    iifname {{ gateway_tailnet_iface | to_json }} tcp dport { {{ gateway_tailnet_tcp_ports | join(', ') }} } accept
     drop
   }
 }

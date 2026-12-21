@@ -1,7 +1,18 @@
 ---
 gateway_lan_cidr: 192.168.8.0/24
 gateway_uplink: wlp3s0
-# Interfaces that face networks outside the homelab: only replies and ping get in.
-gateway_blocked_ifaces:
-  - "{{ gateway_uplink }}"
-  - proton0
+# Interfaces trusted for new connections: loopback, the homelab LAN, and the pod
+# network. Anything else (the Wi-Fi uplink, the VPN, any interface added later)
+# only gets replies and ping, so a new interface starts out closed.
+gateway_trusted_ifaces:
+  - lo
+  - enp2s0
+  - cni0
+  - flannel.1
+# Name patterns, for interfaces created per pod.
+gateway_trusted_iface_patterns:
+  - veth*
+# The tailnet may open these TCP ports and nothing else.
+gateway_tailnet_iface: tailscale0
+gateway_tailnet_tcp_ports:
+  - 22
