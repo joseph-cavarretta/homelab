@@ -38,23 +38,11 @@ Pis, dell-node ──eth──▶ switch ◀──eth── arch-mini ──Wi-F
 
 ## Host security (arch-mini)
 
-arch-mini is the only node connected to the home network, so it carries the
-host-level controls:
-
-- Firewall: an nftables chain (`ansible/roles/gateway`, table `homelab_fw`) runs
-  before kube-proxy, so it also covers NodePorts and LoadBalancer ports. New
-  connections are accepted only from an allowlist of interfaces: loopback, the
-  homelab LAN, and the pod network. Every other interface, including the Wi-Fi
-  uplink, the VPN, and any interface added later, gets replies and ping only. The
-  tailnet (`tailscale0`) may open TCP 22 and nothing else.
-- Remote access: Tailscale SSH from my own devices, in check mode (re-authenticate
-  with the identity provider every 12 hours). The tailnet policy is
-  `tailscale/policy.hujson`: deny by default, port 22 only, new devices need
-  approval. Paste it into the Tailscale admin console after editing it.
-- sudo asks for a password, so the `make site`, `make network`, and
-  `make playbook` targets prompt for it (`--ask-become-pass`).
-- The NFS server is off, and Rancher's Service is `ClusterIP`, reachable only
-  through Traefik's `lan-only` allowlist.
+An nftables allowlist in `ansible/roles/gateway` accepts new connections on
+arch-mini only from the homelab LAN and pod network, and runs ahead of kube-proxy
+so it covers NodePorts too. Remote access is Tailscale SSH on port 22 only,
+governed by `tailscale/policy.hujson` (paste it into the admin console after
+editing). sudo needs a password, so the Ansible `make` targets prompt for it.
 
 ## Stack
 
