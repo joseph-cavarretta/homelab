@@ -17,7 +17,9 @@ server for the homelab LAN.
 ## Network
 
 ```
-Pis ──eth──▶ switch ◀──eth── arch-mini ──Wi-Fi──▶ home router ──▶ internet
+Pis, dell-node ──eth──▶ switch ◀──eth── arch-mini ──Wi-Fi──▶ home router ──▶ internet
+                                            ▲
+                               phone ──Tailscale SSH (port 22 only)
 ```
 
 - The homelab LAN is `192.168.8.0/24` on a plain switch. It has no DHCP server:
@@ -25,13 +27,34 @@ Pis ──eth──▶ switch ◀──eth── arch-mini ──Wi-Fi──▶ 
   `ansible/inventory.ini` (`ansible/roles/lan_route` on the Pis,
   `ansible/roles/common` on arch-mini).
 - `arch-mini` is the LAN's internet gateway: its Wi-Fi joins the home network and
-  it NATs `192.168.8.0/24` out through it (`ansible/roles/gateway`). The Pis
-  route via `192.168.8.130`.
+  it NATs `192.168.8.0/24` out through it (`ansible/roles/gateway`). The other
+  nodes route via `192.168.8.130`. Wi-Fi power saving is off on arch-mini, since
+  every packet the cluster sends to the internet crosses that link.
 - The Pis resolve names through Blocky (`192.168.8.201`), then `1.1.1.1` when the
   cluster is down. arch-mini uses the home router's DNS.
 - k3s is pinned to the LAN address `192.168.8.130` (`/etc/rancher/k3s/config.yaml`),
   not the Wi-Fi one.
 - `make network` applies just these settings, without the rest of `site.yml`.
+
+## Host security (arch-mini)
+
+arch-mini is the only node connected to the home network, so it carries the
+host-level controls:
+
+- Firewall: an nftables chain (`ansible/roles/gateway`, table `homelab_fw`) runs
+  before kube-proxy, so it also covers NodePorts and LoadBalancer ports. New
+  connections are accepted only from an allowlist of interfaces: loopback, the
+  homelab LAN, and the pod network. Every other interface, including the Wi-Fi
+  uplink, the VPN, and any interface added later, gets replies and ping only. The
+  tailnet (`tailscale0`) may open TCP 22 and nothing else.
+- Remote access: Tailscale SSH from my own devices, in check mode (re-authenticate
+  with the identity provider every 12 hours). The tailnet policy is
+  `tailscale/policy.hujson`: deny by default, port 22 only, new devices need
+  approval. Paste it into the Tailscale admin console after editing it.
+- sudo asks for a password, so the `make site`, `make network`, and
+  `make playbook` targets prompt for it (`--ask-become-pass`).
+- The NFS server is off, and Rancher's Service is `ClusterIP`, reachable only
+  through Traefik's `lan-only` allowlist.
 
 ## Stack
 
@@ -44,12 +67,13 @@ Pis ──eth──▶ switch ◀──eth── arch-mini ──Wi-Fi──▶ 
 | LoadBalancer IPs | MetalLB (L2) | `apps/metallb*.yaml`, `infra/metallb/` |
 | Ingress & allowlist | Traefik + `lan-only` IPAllowList | `apps/traefik-middleware.yaml`, `infra/traefik/` |
 | Certificates | cert-manager | `apps/cert-manager.yaml` |
+| Remote access | Tailscale SSH (deny-by-default policy) | `tailscale/policy.hujson` |
 | Cluster UI | Rancher | `apps/rancher.yaml` |
-| Object storage | Garage (S3-compatible) | `apps/garage.yaml` |
+| Object storage | Garage (S3-compatible, on dell-node) | `apps/garage.yaml` |
 | Database | PostgreSQL 18 via CloudNativePG (one `Cluster`, `pg`) | `apps/cloudnative-pg.yaml`, `apps/postgres.yaml`, `infra/postgres/` |
 | ML tracking | MLflow (backed by Garage S3) | `apps/mlflow.yaml` |
-| LLM serving | llama.cpp (Qwen3-8B Q4, CPU) | `apps/llama-cpp.yaml`, `infra/llama-cpp/` |
-| Chat UI | Open WebUI (`chat.internal`) | `apps/open-webui.yaml` |
+| LLM serving | llama.cpp (Qwen4-35B-A3B IQ4_XS, CPU, on dell-node) | `apps/llama-cpp.yaml`, `infra/llama-cpp/` |
+| Chat UI | Open WebUI (`chat.internal`, on dell-node) | `apps/open-webui.yaml` |
 | DNS & ad-blocking | Blocky (2 replicas, MetalLB `192.168.8.201`) | `apps/blocky.yaml`, `infra/blocky/` |
 
 ## Bootstrap Runbook
@@ -75,7 +99,7 @@ make ping
 ### 3. Provision the cluster
 
 ```bash
-make site        # base config + k3s server on arch-mini + agents on the Pis
+make site        # base config + k3s server on arch-mini + agents (asks for sudo password)
 make kubeconfig  # copy kubeconfig locally
 kubectl get nodes -o wide
 ```
@@ -116,14 +140,16 @@ run `make root-app` again to restore it from `bootstrap/root-app.yaml`.
 │   ├── network.yml           # gateway + LAN routes + k3s node address
 │   └── roles/
 │       ├── common/           # swap off, hostnames, worker Wi-Fi off, Pi cgroup flags,
-│       │                     # arch-mini static LAN address
-│       ├── gateway/          # arch-mini forwards + NATs the LAN
+│       │                     # arch-mini static LAN address, NFS off, sudo password
+│       ├── gateway/          # arch-mini NAT, firewall allowlist, Wi-Fi power save off
 │       ├── lan_route/        # Pi static addresses + DNS, route via arch-mini
 │       ├── k3s_server/       # k3s config, install + join token
 │       └── k3s_agent/        # workers join the cluster
 ├── bootstrap/                # applied once, by hand
 │   ├── argocd/values.yaml
 │   └── root-app.yaml         # app-of-apps entry point
+├── tailscale/
+│   └── policy.hujson         # tailnet policy, pasted into the admin console
 ├── apps/                     # Argo CD Applications (one file per app)
 │   ├── blocky.yaml
 │   ├── cert-manager.yaml
